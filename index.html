@@ -118,28 +118,38 @@
     background: var(--accent); color: #fff; font-weight: 700; font-size: 16px;
   }
 
-  /* ===== 印刷用レイアウト（画面には出さない） ===== */
+  /* ===== 印刷用レイアウト（画面には出さない。スマホではPDF化にも使う） ===== */
   #print { display: none; }
   @page { size: A4 portrait; margin: 16mm 18mm; }
+  .sheet { color: #000; background: #fff; font-family: "Yu Gothic", "游ゴシック", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Meiryo", sans-serif; font-size: 11pt; line-height: 1.5; }
+  .sheet .p-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px double #000; padding-bottom: 3px; }
+  .sheet .p-head h1 { margin: 0; font-size: 22pt; letter-spacing: .3em; }
+  .sheet .p-head .company { font-weight: bold; font-size: 12pt; }
+  .sheet .p-info { margin: 16px 0 0 auto; width: 60%; display: grid; grid-template-columns: 7em 1fr; row-gap: 6px; }
+  .sheet .p-info .k { text-align: right; }
+  .sheet .p-info .gap { grid-column: 1 / -1; height: 8px; }
+  .sheet .p-item { margin-top: 22px; border-bottom: 1px solid #000; padding-bottom: 4px; }
+  .sheet .p-sub { margin: 18px 0 6px; }
+  .sheet .p-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .sheet .p-table th, .sheet .p-table td { border: 1px solid #000; height: 26px; padding: 2px 8px; }
+  .sheet .p-table thead th { border-bottom: 3px double #000; font-weight: normal; }
+  .sheet .p-table td { text-align: center; }
+  .sheet .p-table td.r { text-align: right; }
+  .sheet .p-table tfoot td { font-weight: bold; }
+  .sheet .p-table tr { break-inside: avoid; }
+  /* PDF化するときの用紙（A4の印字幅 = 210mm − 左右余白 36mm） */
+  .sheet.pdf { width: 174mm; }
+
+  .busy {
+    position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.75); font-weight: 600; color: var(--accent);
+  }
+  .busy.on { display: flex; }
+
   @media print {
-    body { background: #fff; font-family: "Yu Gothic", "游ゴシック", "Hiragino Sans", "Meiryo", sans-serif; font-size: 11pt; }
-    .appbar, .app, .totalbar { display: none !important; }
-    #print { display: block; color: #000; }
-    .p-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px double #000; padding-bottom: 3px; }
-    .p-head h1 { margin: 0; font-size: 22pt; letter-spacing: .3em; }
-    .p-head .company { font-weight: bold; font-size: 12pt; }
-    .p-info { margin: 16px 0 0 auto; width: 60%; display: grid; grid-template-columns: 7em 1fr; row-gap: 6px; }
-    .p-info .k { text-align: right; }
-    .p-info .gap { grid-column: 1 / -1; height: 8px; }
-    .p-item { margin-top: 22px; border-bottom: 1px solid #000; padding-bottom: 4px; }
-    .p-sub { margin: 18px 0 6px; }
-    .p-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    .p-table th, .p-table td { border: 1px solid #000; height: 26px; padding: 2px 8px; }
-    .p-table thead th { border-bottom: 3px double #000; font-weight: normal; }
-    .p-table td { text-align: center; }
-    .p-table td.r { text-align: right; }
-    .p-table tfoot td { font-weight: bold; }
-    .p-table tr { break-inside: avoid; }
+    body { background: #fff; }
+    .appbar, .app, .totalbar, .busy { display: none !important; }
+    #print { display: block; }
   }
 </style>
 </head>
@@ -195,7 +205,7 @@
 </footer>
 
 <!-- 印刷用（Excelの入庫票と同じ並び） -->
-<div id="print">
+<div id="print" class="sheet">
   <div class="p-head"><h1>入庫票</h1><div class="company">株式会社 稲垣</div></div>
   <div class="p-info">
     <div class="k">日付：</div><div id="pDate"></div>
@@ -235,6 +245,8 @@
     <div class="q-note"></div>
   </div>
 </template>
+
+<div class="busy" id="busy">PDFを作成しています…</div>
 
 <script>
   const PRINT_MIN_ROWS = 10;   // 印刷時、表の行が足りなければ空行で埋める
@@ -349,7 +361,63 @@
 
   document.addEventListener('input', refresh);
   $('btnAdd').onclick = () => addEntry(true);
-  $('btnPrint').onclick = () => { refresh(); window.print(); };
+  // スマホ・タブレットは「印刷」でPDFを作って保存する（PCは従来どおり印刷ダイアログ）
+  const isMobile = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);   // iPadOS
+  const PDF_LIB = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.14.0/dist/html2pdf.bundle.min.js';
+  let pdfLibLoading;
+  const loadPdfLib = () => pdfLibLoading ||= new Promise((ok, ng) => {
+    const sc = document.createElement('script');
+    sc.src = PDF_LIB; sc.onload = ok;
+    sc.onerror = () => { pdfLibLoading = null; ng(new Error('load')); };
+    document.head.appendChild(sc);
+  });
+
+  function pdfFileName() {
+    const date = $('slipDate').value || toISO(new Date());
+    const item = $('itemName').value.trim().replace(/[\\/:*?"<>|\s]+/g, '_');
+    return `入庫票_${date.replace(/-/g, '')}${item ? '_' + item : ''}.pdf`;
+  }
+
+  async function savePdf() {
+    refresh();
+    const busy = $('busy');
+    busy.classList.add('on');
+    try {
+      await loadPdfLib();
+      const sheet = $('print').cloneNode(true);
+      sheet.removeAttribute('id');
+      sheet.classList.add('pdf');
+      const blob = await html2pdf().set({
+        margin: [16, 18, 16, 18],
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, backgroundColor: '#fff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: 'css', avoid: 'tr' },
+      }).from(sheet).outputPdf('blob');
+      const name = pdfFileName();
+      const file = new File([blob], name, { type: 'application/pdf' });
+
+      // iPhone などは共有シート（ファイルに保存・プリント・LINE など）を出す
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: name }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }   // 共有をキャンセルした
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      console.error(e);
+      alert('PDFを作成できませんでした。電波の良い場所でもう一度お試しください。');
+    } finally {
+      busy.classList.remove('on');
+    }
+  }
+
+  if (isMobile) $('btnPrint').textContent = 'PDF保存';
+  $('btnPrint').onclick = () => { if (isMobile) savePdf(); else { refresh(); window.print(); } };
   $('btnClear').onclick = () => { if (confirm('入力内容をすべてクリアしますか？')) reset(); };
   window.addEventListener('beforeprint', refresh);
 
