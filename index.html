@@ -2,277 +2,386 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e3a8a">
 <title>入庫票</title>
 <style>
-  :root { --line: #222; --accent: #2563eb; }
+  :root {
+    --bg: #f1f4f8; --card: #fff; --text: #111827; --muted: #6b7280; --border: #d1d5db;
+    --accent: #1d4ed8; --accent-weak: #e8efff; --danger: #b91c1c; --radius: 12px;
+  }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; background: #eef0f3; color: #111;
-    font-family: "Yu Gothic", "游ゴシック", "Meiryo", "メイリオ", sans-serif;
-    font-size: 15px;
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    font-size: 16px; line-height: 1.5;
   }
-  .toolbar {
-    max-width: 210mm; margin: 16px auto 0; display: flex; gap: 8px; justify-content: flex-end;
-  }
-  button {
-    font: inherit; padding: 8px 16px; border-radius: 6px; border: 1px solid #bbb;
-    background: #fff; cursor: pointer;
-  }
-  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  button:hover { filter: brightness(0.95); }
+  button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
-  .sheet {
-    width: 210mm; min-height: 297mm; margin: 12px auto 32px; background: #fff;
-    padding: 18mm 18mm; box-shadow: 0 2px 10px rgba(0,0,0,.12);
+  /* ===== 入力画面 ===== */
+  .appbar {
+    position: sticky; top: 0; z-index: 10; background: #1e3a8a; color: #fff;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    display: flex; align-items: center; justify-content: space-between;
   }
-  .head {
-    display: flex; justify-content: space-between; align-items: flex-end;
-    border-bottom: 3px double var(--line); padding-bottom: 4px;
+  .appbar h1 { margin: 0; font-size: 20px; letter-spacing: .15em; }
+  .appbar .ghost {
+    background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5);
+    border-radius: 8px; padding: 6px 12px; font-size: 14px;
   }
-  .head h1 { margin: 0; font-size: 28px; letter-spacing: .3em; }
-  .head .company { font-weight: bold; font-size: 17px; }
 
-  .info { margin: 20px 0 0 auto; width: 60%; display: grid; grid-template-columns: 7.5em 1fr; row-gap: 8px; align-items: center; }
-  .info label { text-align: right; }
-  .info .gap { height: 10px; grid-column: 1 / -1; }
+  .app { max-width: 880px; margin: 0 auto; padding: 16px 12px 120px; }
+  .card {
+    background: var(--card); border-radius: var(--radius); padding: 16px;
+    margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .card h2 { margin: 0 0 12px; font-size: 15px; color: var(--muted); font-weight: 600; letter-spacing: .05em; }
 
+  .grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+  @media (min-width: 640px) { .grid.cols-3 { grid-template-columns: 1fr 1.2fr 1.2fr; } }
+
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field > span.lbl { font-size: 13px; color: var(--muted); }
   input {
-    font: inherit; color: inherit; border: 1px solid #c9ced6; border-radius: 4px;
-    padding: 4px 6px; background: #fffef5; width: 100%;
+    font: inherit; font-size: 16px; color: var(--text); width: 100%; min-width: 0;
+    height: 46px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px;
+    background: #fff; appearance: none; -webkit-appearance: none;
   }
-  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  input[type=number] { text-align: right; }
+  input[type=date] { padding-right: 8px; }
+  input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
+  input::placeholder { color: #b6bcc6; }
 
-  .item {
-    margin-top: 26px; border-bottom: 1px solid var(--line); padding-bottom: 6px;
-    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  .with-btn { display: flex; gap: 8px; }
+  .mic {
+    flex: 0 0 auto; height: 46px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid var(--accent); background: var(--accent-weak); color: var(--accent); font-weight: 600;
   }
-  .item .name { flex: 1 1 14em; min-width: 10em; }
-  .item .cap { width: 6em; }
-  .mic { padding: 4px 10px; font-size: 14px; white-space: nowrap; }
-  .mic.listening { background: #dc2626; color: #fff; border-color: #dc2626; animation: pulse 1s infinite; }
-  @keyframes pulse { 50% { opacity: .6; } }
-  .item .total-cases { font-weight: bold; min-width: 2.5em; text-align: right; }
+  .mic.listening { background: #dc2626; border-color: #dc2626; color: #fff; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .65; } }
 
-  .detail-title { margin: 22px 0 6px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { border: 1px solid var(--line); padding: 3px 6px; height: 30px; }
-  thead th { border-bottom: 3px double var(--line); font-weight: normal; }
-  td.calc { text-align: center; }
-  td.num { text-align: right; }
-  td.del { border: none; width: 30px; padding: 0 0 0 4px; }
-  td input { border-color: transparent; background: #fffef5; }
-  .del button { padding: 2px 8px; color: #b91c1c; border-color: #f1c4c4; font-size: 13px; }
-  tfoot td { font-weight: bold; }
-  tfoot td.label { text-align: right; }
-  .add-row { margin-top: 8px; }
+  .suffix { position: relative; }
+  .suffix input { padding-right: 76px; text-align: right; }
+  .suffix .unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; }
 
-  .pv { display: none; }
+  .item-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+  @media (min-width: 640px) { .item-grid { grid-template-columns: 1fr 200px; } }
 
-  @page { size: A4 portrait; margin: 0; }
+  /* 内訳カード */
+  .entry {
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px;
+    background: #fcfdff;
+  }
+  .entry-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .entry-head .no { font-weight: 700; color: var(--accent); }
+  .entry-head .del {
+    border: none; background: none; color: var(--danger); font-size: 14px; padding: 4px 6px;
+  }
+  .entry-grid { display: grid; gap: 10px 12px; grid-template-columns: 1fr 1fr; }
+  @media (min-width: 760px) {
+    .entry-grid { grid-template-columns: 1.1fr 1.1fr 1fr .8fr; align-items: end; }
+  }
+  .q-note { font-size: 12px; color: var(--muted); min-height: 18px; }
+  .q-note button { border: none; background: none; color: var(--accent); padding: 0; font-size: 12px; text-decoration: underline; }
+
+  .stepper { display: flex; }
+  .stepper button {
+    width: 46px; height: 46px; flex: 0 0 46px; border: 1px solid var(--border); background: #f3f4f6;
+    font-size: 22px; line-height: 1; color: var(--text);
+  }
+  .stepper button:first-child { border-radius: 10px 0 0 10px; }
+  .stepper button:last-child { border-radius: 0 10px 10px 0; }
+  .stepper input { border-radius: 0; border-left: none; border-right: none; text-align: center; padding: 0 4px; }
+  .kg-out {
+    height: 46px; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px;
+    border-radius: 10px; background: #f3f4f6; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .kg-out.empty { color: #b6bcc6; font-weight: normal; }
+
+  .add {
+    width: 100%; height: 50px; border: 2px dashed #9db4f0; border-radius: 10px;
+    background: var(--accent-weak); color: var(--accent); font-weight: 600;
+  }
+
+  .totalbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #fff;
+    border-top: 1px solid var(--border); box-shadow: 0 -2px 10px rgba(0,0,0,.06);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  }
+  .totalbar-inner { max-width: 880px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .totals { flex: 1; display: flex; gap: 18px; flex-wrap: wrap; }
+  .totals div { display: flex; flex-direction: column; line-height: 1.2; }
+  .totals small { color: var(--muted); font-size: 12px; }
+  .totals b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .print-btn {
+    height: 48px; padding: 0 26px; border: none; border-radius: 10px;
+    background: var(--accent); color: #fff; font-weight: 700; font-size: 16px;
+  }
+
+  /* ===== 印刷用レイアウト（画面には出さない） ===== */
+  #print { display: none; }
+  @page { size: A4 portrait; margin: 16mm 18mm; }
   @media print {
-    body { background: #fff; }
-    .toolbar, .add-row, td.del, th.del, .mic { display: none !important; }
-    .sheet { margin: 0; box-shadow: none; min-height: auto; }
-    input { display: none !important; }
-    .pv { display: inline; }
-    .info .pv { display: block; }
-    td .pv { display: block; }
-    td.date .pv { text-align: center; }
-    td.num .pv { text-align: right; }
+    body { background: #fff; font-family: "Yu Gothic", "游ゴシック", "Hiragino Sans", "Meiryo", sans-serif; font-size: 11pt; }
+    .appbar, .app, .totalbar { display: none !important; }
+    #print { display: block; color: #000; }
+    .p-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px double #000; padding-bottom: 3px; }
+    .p-head h1 { margin: 0; font-size: 22pt; letter-spacing: .3em; }
+    .p-head .company { font-weight: bold; font-size: 12pt; }
+    .p-info { margin: 16px 0 0 auto; width: 60%; display: grid; grid-template-columns: 7em 1fr; row-gap: 6px; }
+    .p-info .k { text-align: right; }
+    .p-info .gap { grid-column: 1 / -1; height: 8px; }
+    .p-item { margin-top: 22px; border-bottom: 1px solid #000; padding-bottom: 4px; }
+    .p-sub { margin: 18px 0 6px; }
+    .p-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .p-table th, .p-table td { border: 1px solid #000; height: 26px; padding: 2px 8px; }
+    .p-table thead th { border-bottom: 3px double #000; font-weight: normal; }
+    .p-table td { text-align: center; }
+    .p-table td.r { text-align: right; }
+    .p-table tfoot td { font-weight: bold; }
+    .p-table tr { break-inside: avoid; }
   }
 </style>
 </head>
 <body>
 
-<div class="toolbar">
-  <button id="btnClear" type="button">クリア</button>
-  <button id="btnPrint" class="primary" type="button">印刷</button>
-</div>
+<header class="appbar">
+  <h1>入庫票</h1>
+  <button type="button" class="ghost" id="btnClear">クリア</button>
+</header>
 
-<div class="sheet">
-  <div class="head">
-    <h1>入庫票</h1>
-    <div class="company">株式会社 稲垣</div>
+<main class="app">
+  <section class="card">
+    <h2>基本情報</h2>
+    <div class="grid cols-3">
+      <label class="field"><span class="lbl">日付</span><input type="date" id="slipDate"></label>
+      <label class="field"><span class="lbl">運送会社</span><input type="text" id="carrier" value="株式会社 稲垣" autocomplete="off"></label>
+      <label class="field"><span class="lbl">ドライバー</span><input type="text" id="driver" placeholder="氏名（電話番号）" autocomplete="off"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>品目</h2>
+    <div class="item-grid">
+      <div class="field">
+        <span class="lbl">品目名</span>
+        <div class="with-btn">
+          <input type="text" id="itemName" placeholder="例）国産牛マルチョウ" autocomplete="off">
+          <button type="button" class="mic" id="btnMic" aria-label="音声で品目を入力">🎤 音声</button>
+        </div>
+      </div>
+      <label class="field">
+        <span class="lbl">1ケースあたりの容量</span>
+        <span class="suffix"><input type="number" id="capacity" inputmode="decimal" step="0.1" min="0" placeholder="10.0"><span class="unit">㎏/ケース</span></span>
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>内訳詳細</h2>
+    <div id="entries"></div>
+    <button type="button" class="add" id="btnAdd">＋ 行を追加</button>
+  </section>
+</main>
+
+<footer class="totalbar">
+  <div class="totalbar-inner">
+    <div class="totals">
+      <div><small>合計ケース数</small><b id="totCases">0</b></div>
+      <div><small>合計容量</small><b><span id="totKg">0.0</span> ㎏</b></div>
+    </div>
+    <button type="button" class="print-btn" id="btnPrint">印刷</button>
   </div>
+</footer>
 
-  <div class="info">
-    <label for="slipDate">日付：</label>
-    <div><input type="date" id="slipDate" data-fmt="date"><span class="pv"></span></div>
+<!-- 印刷用（Excelの入庫票と同じ並び） -->
+<div id="print">
+  <div class="p-head"><h1>入庫票</h1><div class="company">株式会社 稲垣</div></div>
+  <div class="p-info">
+    <div class="k">日付：</div><div id="pDate"></div>
     <div class="gap"></div>
-    <label for="carrier">運送会社：</label>
-    <div><input type="text" id="carrier" value="株式会社 稲垣"><span class="pv"></span></div>
-    <label for="driver">ドライバー：</label>
-    <div><input type="text" id="driver" value=""><span class="pv"></span></div>
+    <div class="k">運送会社：</div><div id="pCarrier"></div>
+    <div class="k">ドライバー：</div><div id="pDriver"></div>
   </div>
-
-  <div class="item">
-    <span>品目：</span>
-    <span class="name"><input type="text" id="itemName" placeholder="例）国産牛マルチョウ"><span class="pv"></span></span>
-    <button type="button" id="btnMic" class="mic" title="音声で品目を入力">🎤 音声入力</button>
-    <span class="cap"><input type="number" id="capacity" step="0.1" min="0" placeholder="10.0" data-fmt="kg"><span class="pv"></span></span>
-    <span>㎏ ×</span>
-    <span class="total-cases" id="headerCases">0</span>
-    <span>ケース</span>
-  </div>
-
-  <div class="detail-title">内訳詳細</div>
-  <table>
-    <colgroup>
-      <col style="width:27%"><col style="width:27%"><col style="width:18%"><col style="width:28%">
-    </colgroup>
-    <thead>
-      <tr><th>加工日</th><th>品保</th><th>ケース数</th><th>容量（㎏）</th><th class="del" style="border:none"></th></tr>
-    </thead>
-    <tbody id="rows"></tbody>
-    <tfoot>
-      <tr>
-        <td colspan="2" class="label">計</td>
-        <td class="num" id="sumCases"></td>
-        <td class="num" id="sumKg"></td>
-        <td class="del"></td>
-      </tr>
-    </tfoot>
+  <div class="p-item" id="pItem"></div>
+  <div class="p-sub">内訳詳細</div>
+  <table class="p-table">
+    <colgroup><col style="width:27%"><col style="width:27%"><col style="width:18%"><col style="width:28%"></colgroup>
+    <thead><tr><th>加工日</th><th>品保</th><th>ケース数</th><th>容量（㎏）</th></tr></thead>
+    <tbody id="pRows"></tbody>
+    <tfoot><tr><td colspan="2" class="r">計</td><td class="r" id="pSumCases"></td><td class="r" id="pSumKg"></td></tr></tfoot>
   </table>
-  <div class="add-row">
-    <button id="btnAdd" type="button">＋ 行を追加</button>
-  </div>
 </div>
+
+<template id="entryTpl">
+  <div class="entry">
+    <div class="entry-head"><span class="no"></span><button type="button" class="del">✕ 削除</button></div>
+    <div class="entry-grid">
+      <label class="field"><span class="lbl">加工日</span><input type="date" class="proc"></label>
+      <div class="field">
+        <span class="lbl">品保</span>
+        <input type="date" class="quality" aria-label="品質保証期間">
+      </div>
+      <div class="field">
+        <span class="lbl">ケース数</span>
+        <div class="stepper">
+          <button type="button" class="minus" aria-label="1減らす">−</button>
+          <input type="number" class="cases" inputmode="numeric" min="0" step="1" placeholder="0" aria-label="ケース数">
+          <button type="button" class="plus" aria-label="1増やす">＋</button>
+        </div>
+      </div>
+      <div class="field"><span class="lbl">容量</span><div class="kg-out empty">— ㎏</div></div>
+    </div>
+    <div class="q-note"></div>
+  </div>
+</template>
 
 <script>
-  const INITIAL_ROWS = 10;
+  const PRINT_MIN_ROWS = 10;   // 印刷時、表の行が足りなければ空行で埋める
+  const QUALITY_YEARS = 2;     // 品保 = 加工日の2年後 − 1日
+
+  const $ = id => document.getElementById(id);
   const pad = n => String(n).padStart(2, '0');
   const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const toSlash = iso => iso ? iso.replace(/-/g, '/') : '';
-  const parseISO = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+  const slash = iso => iso ? iso.replace(/-/g, '/') : '';
   const fmt1 = v => v.toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
 
-  // 品質保証期間 = 加工日の2年後 − 1日（自動入力後、手で修正も可）
-  const QUALITY_YEARS = 2;
   function qualityDate(iso) {
     if (!iso) return '';
-    const d = parseISO(iso);
-    return toISO(new Date(d.getFullYear() + QUALITY_YEARS, d.getMonth(), d.getDate() - 1));
+    const [y, m, d] = iso.split('-').map(Number);
+    return toISO(new Date(y + QUALITY_YEARS, m - 1, d - 1));
   }
 
-  // 入力欄の内容を印刷用テキストへ反映
-  function syncPV(input) {
-    const pv = input.nextElementSibling;
-    if (!pv || !pv.classList.contains('pv')) return;
-    let v = input.value;
-    if (input.dataset.fmt === 'date') v = toSlash(v);
-    if (input.dataset.fmt === 'kg' && v !== '') v = fmt1(Number(v));
-    pv.textContent = v;
+  const entriesEl = $('entries');
+  const tpl = $('entryTpl');
+
+  function addEntry(focus) {
+    const el = tpl.content.firstElementChild.cloneNode(true);
+    const proc = el.querySelector('.proc');
+    const quality = el.querySelector('.quality');
+    const cases = el.querySelector('.cases');
+    const note = el.querySelector('.q-note');
+
+    const updateNote = () => {
+      const auto = qualityDate(proc.value);
+      if (!proc.value) { note.textContent = ''; return; }
+      if (quality.value === auto) { note.textContent = '品保は加工日の2年後の前日を自動入力（変更できます）'; return; }
+      note.innerHTML = '品保を手動で変更しています　<button type="button">自動の日付に戻す</button>';
+      note.querySelector('button').onclick = () => { quality.value = auto; updateNote(); refresh(); };
+    };
+
+    proc.addEventListener('change', () => { quality.value = qualityDate(proc.value); updateNote(); refresh(); });
+    quality.addEventListener('change', () => { updateNote(); refresh(); });
+    const step = d => {
+      const v = Math.max(0, (num(cases.value) || 0) + d);
+      cases.value = v || '';
+      refresh();
+    };
+    el.querySelector('.minus').onclick = () => step(-1);
+    el.querySelector('.plus').onclick = () => step(1);
+    el.querySelector('.del').onclick = () => {
+      if ((proc.value || cases.value) && !confirm('この行を削除しますか？')) return;
+      el.remove();
+      if (!entriesEl.children.length) addEntry();
+      refresh();
+    };
+
+    entriesEl.appendChild(el);
+    if (focus) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    refresh();
+    return el;
   }
 
-  const tbody = document.getElementById('rows');
-  const capInput = document.getElementById('capacity');
+  function readEntries() {
+    return [...entriesEl.children].map(el => ({
+      el,
+      proc: el.querySelector('.proc').value,
+      quality: el.querySelector('.quality').value,
+      cases: num(el.querySelector('.cases').value),
+    }));
+  }
 
-  function addRow() {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td class="date"><input type="date" class="proc" data-fmt="date"><span class="pv"></span></td>
-      <td class="date"><input type="date" class="quality" data-fmt="date" title="加工日から自動入力（修正可）"><span class="pv"></span></td>
-      <td class="num"><input type="number" class="cases" min="0" step="1"><span class="pv"></span></td>
-      <td class="num kg"></td>
-      <td class="del"><button type="button" title="この行を削除">×</button></td>`;
-    tr.querySelector('.del button').addEventListener('click', () => { tr.remove(); recalc(); });
-    // 加工日を変えたときだけ品保を自動で入れ直す（品保を手で直した値はそのまま残る）
-    tr.querySelector('.proc').addEventListener('change', e => {
-      tr.querySelector('.quality').value = qualityDate(e.target.value);
-      recalc();
+  function refresh() {
+    const cap = num($('capacity').value);
+    const list = readEntries();
+    let sumCases = 0, sumKg = 0;
+
+    list.forEach((e, i) => {
+      e.el.querySelector('.no').textContent = `No.${i + 1}`;
+      const out = e.el.querySelector('.kg-out');
+      e.kg = (e.cases != null && cap != null) ? e.cases * cap : null;
+      if (e.cases != null) sumCases += e.cases;
+      if (e.kg != null) sumKg += e.kg;
+      out.textContent = e.kg != null ? `${fmt1(e.kg)} ㎏` : '— ㎏';
+      out.classList.toggle('empty', e.kg == null);
     });
-    tbody.appendChild(tr);
-    return tr;
-  }
 
-  function recalc() {
-    const cap = parseFloat(capInput.value);
-    let sumCases = 0, sumKg = 0, anyKg = false;
-    tbody.querySelectorAll('tr').forEach(tr => {
-      const proc = tr.querySelector('.proc');
-      const casesIn = tr.querySelector('.cases');
-      syncPV(tr.querySelector('.quality'));
-      const cases = parseFloat(casesIn.value);
-      const kgCell = tr.querySelector('.kg');
-      if (!isNaN(cases)) {
-        sumCases += cases;
-        if (!isNaN(cap)) {
-          const kg = cap * cases;
-          sumKg += kg; anyKg = true;
-          kgCell.textContent = fmt1(kg);
-        } else kgCell.textContent = '';
-      } else kgCell.textContent = '';
-      syncPV(proc); syncPV(casesIn);
-    });
-    document.getElementById('sumCases').textContent = sumCases ? sumCases.toLocaleString('ja-JP') : '';
-    document.getElementById('sumKg').textContent = anyKg ? fmt1(sumKg) : '';
-    document.getElementById('headerCases').textContent = sumCases.toLocaleString('ja-JP');
-    document.querySelectorAll('.sheet > .info input, .item input').forEach(syncPV);
+    $('totCases').textContent = sumCases.toLocaleString('ja-JP');
+    $('totKg').textContent = fmt1(sumKg);
+
+    // 印刷用レイアウトへ反映
+    $('pDate').textContent = slash($('slipDate').value);
+    $('pCarrier').textContent = $('carrier').value;
+    $('pDriver').textContent = $('driver').value;
+    const capTxt = cap != null ? `${fmt1(cap)}㎏` : '';
+    $('pItem').textContent = `品目：${$('itemName').value}　${capTxt} × ${sumCases.toLocaleString('ja-JP')}ケース`;
+
+    const filled = list.filter(e => e.proc || e.quality || e.cases != null);
+    const rows = filled.map(e => `<tr><td>${slash(e.proc)}</td><td>${slash(e.quality)}</td>` +
+      `<td class="r">${e.cases != null ? e.cases.toLocaleString('ja-JP') : ''}</td>` +
+      `<td class="r">${e.kg != null ? fmt1(e.kg) : ''}</td></tr>`);
+    while (rows.length < PRINT_MIN_ROWS) rows.push('<tr><td></td><td></td><td></td><td></td></tr>');
+    $('pRows').innerHTML = rows.join('');
+    $('pSumCases').textContent = sumCases ? sumCases.toLocaleString('ja-JP') : '';
+    $('pSumKg').textContent = filled.some(e => e.kg != null) ? fmt1(sumKg) : '';
   }
 
   function reset() {
-    document.getElementById('slipDate').value = toISO(new Date());
-    document.getElementById('itemName').value = '';
-    capInput.value = '';
-    tbody.innerHTML = '';
-    for (let i = 0; i < INITIAL_ROWS; i++) addRow();
-    recalc();
+    $('slipDate').value = toISO(new Date());
+    $('carrier').value = '株式会社 稲垣';
+    $('driver').value = '';
+    $('itemName').value = '';
+    $('capacity').value = '';
+    entriesEl.innerHTML = '';
+    addEntry();
   }
 
-  document.addEventListener('input', recalc);
-  document.addEventListener('change', recalc);
-  document.getElementById('btnAdd').addEventListener('click', () => {
-    addRow().querySelector('.proc').focus(); recalc();
-  });
-  document.getElementById('btnPrint').addEventListener('click', () => { recalc(); window.print(); });
-  document.getElementById('btnClear').addEventListener('click', () => {
-    if (confirm('入力内容をすべてクリアしますか？')) reset();
-  });
-  window.addEventListener('beforeprint', recalc);
+  document.addEventListener('input', refresh);
+  $('btnAdd').onclick = () => addEntry(true);
+  $('btnPrint').onclick = () => { refresh(); window.print(); };
+  $('btnClear').onclick = () => { if (confirm('入力内容をすべてクリアしますか？')) reset(); };
+  window.addEventListener('beforeprint', refresh);
 
-  // 品目の音声入力（Chrome / Edge / Safari の Web Speech API）
+  // 品目の音声入力（Chrome / Edge / Safari）
   (() => {
-    const btn = document.getElementById('btnMic');
-    const itemInput = document.getElementById('itemName');
+    const btn = $('btnMic'), input = $('itemName');
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
-      btn.addEventListener('click', () =>
-        alert('このブラウザは音声入力に対応していません。Chrome・Edge・Safari で開いてください。'));
+      btn.onclick = () => alert('このブラウザは音声入力に対応していません。Chrome・Edge・Safari で開いてください。');
       return;
     }
     const rec = new SR();
-    rec.lang = 'ja-JP';
-    rec.interimResults = true;
-    rec.continuous = false;
-    let listening = false, base = '';
-    const stopUI = () => { listening = false; btn.classList.remove('listening'); btn.textContent = '🎤 音声入力'; };
+    rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = false;
+    let on = false;
+    const idle = () => { on = false; btn.classList.remove('listening'); btn.textContent = '🎤 音声'; };
     rec.onresult = e => {
-      let text = '';
-      for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
-      itemInput.value = base + text.replace(/[。、]$/, '');
-      recalc();
+      let t = '';
+      for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+      input.value = t.replace(/[。、]$/, '');
+      refresh();
     };
     rec.onerror = e => {
-      stopUI();
+      idle();
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed')
-        alert('マイクの使用が許可されていません。ブラウザのアドレスバーからマイクを許可してください。');
-      else if (e.error !== 'no-speech' && e.error !== 'aborted')
-        alert('音声入力でエラーが発生しました：' + e.error);
+        alert('マイクの使用が許可されていません。ブラウザの設定でマイクを許可してください。');
+      else if (e.error !== 'no-speech' && e.error !== 'aborted') alert('音声入力でエラーが発生しました：' + e.error);
     };
-    rec.onend = stopUI;
-    btn.addEventListener('click', () => {
-      if (listening) { rec.stop(); return; }
-      base = '';            // 話した内容で品目を置き換える
-      itemInput.value = '';
-      try {
-        rec.start();
-        listening = true;
-        btn.classList.add('listening');
-        btn.textContent = '■ 停止';
-      } catch (err) { stopUI(); }
-    });
+    rec.onend = idle;
+    btn.onclick = () => {
+      if (on) { rec.stop(); return; }
+      try { rec.start(); on = true; btn.classList.add('listening'); btn.textContent = '■ 停止'; } catch (_) { idle(); }
+    };
   })();
 
   reset();
